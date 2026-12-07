@@ -1,22 +1,29 @@
 # DREADVEIL status
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
+
+See [AUDIT.md](AUDIT.md) for the technical audit and [ROADMAP.md](ROADMAP.md) for the staged plan.
 
 ## Milestones
 
-| Milestone | State |
+| Stage | State |
 |---|---|
-| M0 foundation: repo, structure, loop, input, save, tests, CI, Pages | In progress |
-| M1 rendering, hero, movement, animation | Not started |
-| M2 combat, weapon, enemy AI | Not started |
-| M3 region and boss | Not started |
-| M4 equipment, progression, save integration | Not started |
-| M6 audio, polish, optimization, final testing | Not started |
+| M0-M4 foundation, hero combat, 3 enemies, 2-phase boss, shrine, saves | Done (Node tests) |
+| S1 performance foundation | Done: frame-time monitor, automatic quality + resolution scale, hot-path allocation removed, 13 new tests |
+| S2 settings and mobile shell | Next |
+
+## Verified so far
+
+- 34 automated Node tests pass (`npm test`).
+- Game boots and runs in headless desktop Chrome at an 844x390 viewport with touch enabled; adaptive quality engages. 
+- Simulation step costs about 0.03 ms in Node on a desktop CPU. This is **not** an Android measurement.
+
+## Not verified
+
+- No real Android device or phone browser has been used. No FPS or memory figures exist for any phone.
+- Adaptive-quality thresholds are reasoned defaults, validated only with synthetic frame traces. They need tuning from real-device logs (`console.info '[dreadveil] quality ->'` lines).
+- The GitHub Pages deploy job succeeds in CI; the live URL has not been opened from the build environment.
 
 ## Placeholders
 
-The current screen is a boot screen only. There is no gameplay yet.
-
-## Tested on
-
-Automated Node tests only. Not yet tested on any browser or Android device.
+Characters are procedural vector art with one appearance; one region; one boss. See the audit for the full gap list.

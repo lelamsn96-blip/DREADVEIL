@@ -14,7 +14,7 @@ export function defaultSave() {
     armorLevel: 0,
     bossDefeated: false,
     charm: false,
-    settings: { quality: 'high', sound: true, touchScale: 1 },
+    settings: { quality: 'auto', sound: true, touchScale: 1 },
     playTimeSec: 0,
   };
 }
@@ -35,7 +35,7 @@ export function sanitizeSave(raw) {
     bossDefeated: raw.bossDefeated === true,
     charm: raw.charm === true,
     settings: {
-      quality: ['low', 'medium', 'high'].includes(s.quality) ? s.quality : d.settings.quality,
+      quality: ['auto', 'low', 'medium', 'high'].includes(s.quality) ? s.quality : d.settings.quality,
       sound: s.sound !== false,
       touchScale: Number.isFinite(s.touchScale) ? Math.min(1.5, Math.max(0.7, s.touchScale)) : 1,
     },

@@ -62,6 +62,11 @@ export function makeLevel() {
     pillars.push({ x, h: 120 + Math.floor(rng() * 160), broken: rng() < 0.5, w: 34 + Math.floor(rng() * 14) });
   }
 
+  // Cached solid list: rebuilt only when a wall toggles, never per physics call.
+  let solidCache = null;
+  const rebuild = () => { solidCache = ground.concat(blocks, walls.filter((w) => w.active)); };
+  rebuild();
+
   return {
     width: LEVEL_W,
     ground, blocks, platforms, walls, spawns, torches, pillars,
@@ -71,10 +76,11 @@ export function makeLevel() {
     startX: 140,
     /** Everything that blocks horizontally and from below: ground, blocks and any active wall. */
     solids() {
-      return ground.concat(blocks, walls.filter((w) => w.active));
+      return solidCache;
     },
     setGate(closed) {
       walls.find((w) => w.id === 'gate').active = closed;
+      rebuild();
     },
     section(x) {
       return x < 2900 ? 'Ashen Gate' : x < 5900 ? 'Sunken Cloister' : "Warden's Hall";

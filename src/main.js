@@ -23,7 +23,9 @@ function boot(save) {
   audio.enabled = game.save.settings.sound;
   audio.attach(game);
   renderer.resize(window.innerWidth, window.innerHeight);
-  window.__dreadveil = { game, input, ui };
+  renderer.applyQuality(game.save.settings.quality);
+  renderer.onQualityChange = (r) => console.info('[dreadveil] quality ->', r.tier, 'x' + r.res, '(' + r.reason + ')');
+  window.__dreadveil = { game, input, ui, renderer };
 }
 boot(loadGame(storage || { getItem: () => null }));
 
@@ -62,4 +64,5 @@ const loop = new FixedLoop(
   },
   () => renderer.draw(ui)
 );
+loop.onFrame = (interval, work) => renderer.onFrame(interval, work);
 loop.start();

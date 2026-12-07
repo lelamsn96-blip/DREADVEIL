@@ -96,7 +96,7 @@ export class UI {
       resume: () => { g.menu = null; },
       close: () => g.closeMenu(),
       respawn: () => g.respawn(),
-      quality: () => { const order = ['low', 'medium', 'high']; const q = order[(order.indexOf(g.save.settings.quality) + 1) % 3]; g.save.settings.quality = q; g.fx.setQuality(q); this.renderer.resize(this.renderer.cssW, this.renderer.cssH); g.persist(); },
+      quality: () => { const order = ['auto', 'low', 'medium', 'high']; const q = order[(order.indexOf(g.save.settings.quality) + 1) % order.length]; g.save.settings.quality = q; this.renderer.applyQuality(q); g.persist(); },
       sound: () => { g.save.settings.sound = !g.save.settings.sound; this.audio.enabled = g.save.settings.sound; this.audio.music(g.save.settings.sound && g.scene === 'play'); g.persist(); },
       touchScale: () => { const o = [0.85, 1, 1.15]; const i = o.indexOf(g.save.settings.touchScale); g.save.settings.touchScale = o[(i + 1) % 3] ?? 1; g.persist(); },
       weapon: () => this.buy('weapon'), armor: () => this.buy('armor'),

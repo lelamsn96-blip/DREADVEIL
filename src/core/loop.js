@@ -12,6 +12,7 @@ export class FixedLoop {
     this.last = null;
     this.running = false;
     this._raf = null;
+    this.onFrame = null; // (intervalMs, workMs) after each rendered frame, used for adaptive quality
   }
   /** Advance by `dt` real seconds. Returns number of simulation steps executed. Exposed for tests. */
   advance(dt) {
@@ -31,7 +32,11 @@ export class FixedLoop {
     const tick = () => {
       if (!this.running) return;
       const t = now() / 1000;
-      if (this.last !== null) this.advance(t - this.last);
+      if (this.last !== null) {
+        const w0 = now();
+        this.advance(t - this.last);
+        if (this.onFrame) this.onFrame((t - this.last) * 1000, now() - w0);
+      }
       this.last = t;
       this._raf = raf(tick);
     };

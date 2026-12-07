@@ -20,7 +20,8 @@ export class Game {
     this.storage = storage;
     this.save = sanitizeSave(save) || defaultSave();
     this.level = makeLevel();
-    this.fx = new Fx(this.save.settings.quality);
+    this.fx = new Fx(this.save.settings.quality === 'auto' ? 'high' : this.save.settings.quality);
+    this._all = [];
     this.listeners = [];
     this.scene = 'title'; // title | play | dead | victory
     this.menu = null; // null | 'shrine' | 'pause'
@@ -187,7 +188,13 @@ export class Game {
     return this.allEnemies().some((e) => !e.dead && !e.flying && overlaps(front, e.hurtbox));
   }
 
-  allEnemies() { return this.boss ? this.enemies.concat(this.boss) : this.enemies; }
+  /** Reused scratch array (no per-call allocation). Callers must not keep it or mutate the lists while iterating. */
+  allEnemies() {
+    const a = this._all; a.length = 0;
+    for (let i = 0; i < this.enemies.length; i++) a.push(this.enemies[i]);
+    if (this.boss) a.push(this.boss);
+    return a;
+  }
 
   // ---- main step ------------------------------------------------------------------------------------------------
   update(dt, input) {
@@ -239,7 +246,7 @@ export class Game {
     for (const e of this.allEnemies()) {
       if (e.dead || h.hitSet.has(e.id)) continue;
       if (!overlaps(hit.box, e.hurtbox)) continue;
-      const r = e.receiveHit({ ...hit }, this);
+      const r = e.receiveHit(hit, this);
       if (r === 'ignored') continue;
       h.hitSet.add(e.id);
     }

@@ -96,7 +96,7 @@ test('save: tampered values are clamped, wrong version rejected', () => {
   assert.equal(s.souls, 0);
   assert.equal(s.weaponLevel, 3);
   assert.equal(s.maxHp, 100);
-  assert.equal(s.settings.quality, 'high');
+  assert.equal(s.settings.quality, 'auto');
   assert.equal(s.settings.touchScale, 1.5);
   assert.equal(sanitizeSave({ version: 99 }), null);
 });

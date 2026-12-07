@@ -4,6 +4,7 @@
 import { VIEW_W, VIEW_H } from '../game.js';
 import { GROUND_Y, SHRINE_X, ARENA_X0, ARENA_X1 } from '../world/level.js';
 import { QUALITY } from '../world/fx.js';
+import { AdaptiveQuality } from '../core/perf.js';
 import { makeRng } from '../core/math.js';
 import { drawHero, drawSwordTrail, drawThrall, drawCaster, drawBulwark, drawWarden } from './art.js';
 
@@ -36,7 +37,11 @@ function layerCanvas(w, h, draw) {
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.game = game;
-    this.scale = 1; this.ox = 0; this.oy = 0;
+    this.scale = 1; this.ox = 0; this.oy = 0; this.resScale = 1;
+    const nav = typeof navigator !== 'undefined' ? navigator : {};
+    this.adaptive = new AdaptiveQuality({ start: AdaptiveQuality.startFor({ deviceMemory: nav.deviceMemory, hardwareConcurrency: nav.hardwareConcurrency }) });
+    this.adaptive.enabled = game.save.settings.quality === 'auto';
+    this.onQualityChange = null;
     this.buildArt();
     this.lightCanvas = layerCanvas(VIEW_W / 2, VIEW_H / 2, () => {});
     this.fogT = 0;
@@ -95,11 +100,41 @@ export class Renderer {
   }
 
   resize(w, h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.game.fx.quality === 'low' ? 1.25 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.game.fx.quality === 'low' ? 1.25 : 2) * this.resScale;
     this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
     this.scale = Math.min(this.canvas.width / VIEW_W, this.canvas.height / VIEW_H);
     this.ox = (this.canvas.width - VIEW_W * this.scale) / 2; this.oy = (this.canvas.height - VIEW_H * this.scale) / 2;
     this.dpr = dpr; this.cssW = w; this.cssH = h;
+  }
+
+  setResScale(s) {
+    if (Math.abs(s - this.resScale) < 0.01) return;
+    this.resScale = s;
+    this.resize(this.cssW, this.cssH);
+  }
+
+  /** Apply the player's Graphics setting: 'auto' follows the adaptive ladder, anything else is fixed at full resolution. */
+  applyQuality(setting) {
+    const g = this.game;
+    if (setting === 'auto') {
+      this.adaptive.enabled = true;
+      g.fx.setQuality(this.adaptive.level.tier);
+      this.setResScale(this.adaptive.level.res);
+    } else {
+      this.adaptive.enabled = false;
+      g.fx.setQuality(setting);
+      this.setResScale(1);
+    }
+    this.resize(this.cssW, this.cssH);
+  }
+
+  /** Called once per rendered frame with the real frame interval and CPU work time (ms). */
+  onFrame(intervalMs, workMs) {
+    const r = this.adaptive.sample(intervalMs, workMs);
+    if (!r) return;
+    this.game.fx.setQuality(r.tier);
+    this.setResScale(r.res);
+    if (this.onQualityChange) this.onQualityChange(r);
   }
 
   /** CSS pixel → logical 960x540 coordinates (for touch). */
