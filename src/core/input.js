@@ -1,7 +1,7 @@
 // Unified input state. Keyboard and touch both write into the same `held` set and one-shot `pressed`
 // set, so the game logic never cares which device produced an action.
 
-export const ACTIONS = ['left', 'right', 'jump', 'attack', 'heavy', 'dodge', 'block', 'interact', 'pause'];
+export const ACTIONS = ['left', 'right', 'jump', 'attack', 'heavy', 'dodge', 'block', 'interact', 'heal', 'pause'];
 
 export class Input {
   constructor() {
@@ -36,7 +36,7 @@ export const KEY_MAP = {
   ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'jump', KeyW: 'jump', Space: 'jump',
   KeyJ: 'attack', KeyK: 'heavy', KeyL: 'dodge', ShiftLeft: 'dodge',
-  KeyI: 'block', KeyE: 'interact', Escape: 'pause',
+  KeyI: 'block', KeyE: 'interact', KeyH: 'heal', KeyQ: 'heal', Escape: 'pause',
 };
 
 export function bindKeyboard(target, input) {

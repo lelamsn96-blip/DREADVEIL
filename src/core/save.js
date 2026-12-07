@@ -13,6 +13,7 @@ export function defaultSave() {
     weaponLevel: 0,
     armorLevel: 0,
     bossDefeated: false,
+    charm: false,
     settings: { quality: 'high', sound: true, touchScale: 1 },
     playTimeSec: 0,
   };
@@ -29,9 +30,10 @@ export function sanitizeSave(raw) {
     checkpoint: raw.checkpoint === 'shrine' ? 'shrine' : 'start',
     souls: num(raw.souls, 0, 999999, d.souls),
     maxHp: num(raw.maxHp, 50, 500, d.maxHp),
-    weaponLevel: num(raw.weaponLevel, 0, 5, d.weaponLevel),
-    armorLevel: num(raw.armorLevel, 0, 5, d.armorLevel),
+    weaponLevel: num(raw.weaponLevel, 0, 3, d.weaponLevel),
+    armorLevel: num(raw.armorLevel, 0, 3, d.armorLevel),
     bossDefeated: raw.bossDefeated === true,
+    charm: raw.charm === true,
     settings: {
       quality: ['low', 'medium', 'high'].includes(s.quality) ? s.quality : d.settings.quality,
       sound: s.sound !== false,

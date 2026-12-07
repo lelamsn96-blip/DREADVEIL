@@ -1,35 +1,65 @@
-// M0 foundation entry point: boots the canvas, fixed-step loop and input.
-// Gameplay arrives in M1+; this screen is intentionally a boot screen, not the game.
+// Browser entry point: wires storage, input, game, renderer, UI and audio together and runs the fixed-step loop.
 import { FixedLoop } from './core/loop.js';
 import { Input, bindKeyboard } from './core/input.js';
+import { loadGame } from './core/save.js';
+import { Game } from './game.js';
+import { Renderer } from './render/renderer.js';
+import { UI } from './ui/ui.js';
+import { Audio } from './audio/audio.js';
 
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let storage = null;
+try { storage = window.localStorage; storage.getItem('x'); } catch { storage = null; }
+
 const input = new Input();
-bindKeyboard(window, input);
+const audio = new Audio();
+let game, renderer, ui;
 
-const W = 960, H = 540; // Logical resolution, scaled to any screen.
-function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(window.innerWidth * dpr);
-  canvas.height = Math.round(window.innerHeight * dpr);
+function boot(save) {
+  game = new Game(save, storage);
+  renderer = new Renderer(canvas, game);
+  ui = new UI(game, input, audio, renderer);
+  ui.onNewGame = (fresh) => { boot(fresh); };
+  audio.enabled = game.save.settings.sound;
+  audio.attach(game);
+  renderer.resize(window.innerWidth, window.innerHeight);
+  window.__dreadveil = { game, input, ui };
 }
-window.addEventListener('resize', resize);
-resize();
+boot(loadGame(storage || { getItem: () => null }));
 
-let t = 0;
+bindKeyboard(window, input);
+window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (game.scene === 'title' && (e.code === 'Enter' || e.code === 'Space')) { ui.actions().start(); }
+  if (game.scene === 'dead' && game.deadT > 1.4 && (e.code === 'Enter' || e.code === 'KeyJ')) game.respawn();
+  if (game.menu === 'shrine' && (e.code === 'Escape' || e.code === 'KeyE')) game.closeMenu();
+  else if (game.menu === 'pause' && e.code === 'Escape') game.menu = null;
+});
+
+// Pointer events handle touch and mouse with one code path and support multi-touch.
+function logical(e) { return renderer.toLogical(e.clientX, e.clientY); }
+canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch {} const p = logical(e); ui.pointerDown(e.pointerId, p.x, p.y); });
+canvas.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const p = logical(e); ui.pointerMove(e.pointerId, p.x, p.y); } });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, (e) => ui.pointerUp(e.pointerId));
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+window.addEventListener('resize', () => renderer.resize(window.innerWidth, window.innerHeight));
+window.addEventListener('orientationchange', () => setTimeout(() => renderer.resize(window.innerWidth, window.innerHeight), 200));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ui.releaseAll(); if (game.scene === 'play' && !game.menu && !game.hero.dead) game.menu = 'pause'; game.persist(); audio.music(false); }
+  else if (game.scene === 'play') audio.music(game.save.settings.sound);
+});
+window.addEventListener('pagehide', () => game.persist());
+window.addEventListener('blur', () => ui.releaseAll());
+
+let saveTimer = 0;
 const loop = new FixedLoop(
-  (dt) => { t += dt; input.endFrame(); },
-  () => {
-    const s = Math.min(canvas.width / W, canvas.height / H);
-    ctx.setTransform(s, 0, 0, s, (canvas.width - W * s) / 2, (canvas.height - H * s) / 2);
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0d0a16'); g.addColorStop(1, '#1b1020');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#c9b98f'; ctx.textAlign = 'center';
-    ctx.font = '64px Georgia, serif'; ctx.fillText('DREADVEIL', W / 2, H / 2);
-    ctx.font = '18px Georgia, serif'; ctx.fillStyle = '#7d7390';
-    ctx.fillText('Foundation build (M0) - gameplay lands in the next milestones', W / 2, H / 2 + 40);
-  }
+  (dt) => {
+    game.update(dt, input);
+    saveTimer += dt;
+    if (saveTimer > 20 && game.scene === 'play') { saveTimer = 0; game.persist(); }
+    if (game.scene === 'play' && game.bossFight && audio.intensity < 0.5) audio.setIntensity(0.8);
+  },
+  () => renderer.draw(ui)
 );
 loop.start();
