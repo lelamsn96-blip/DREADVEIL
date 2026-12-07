@@ -1,0 +1,16 @@
+{
+  "name": "dreadveil",
+  "version": "0.1.0",
+  "description": "DREADVEIL - an original 2.5D dark fantasy action game for the browser (HTML5 canvas, Android landscape).",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
