@@ -14,6 +14,7 @@ export function defaultSave() {
     armorLevel: 0,
     bossDefeated: false,
     charm: false,
+    appearance: 'male',
     settings: { quality: 'auto', sound: true, touchScale: 1 },
     playTimeSec: 0,
   };
@@ -34,6 +35,7 @@ export function sanitizeSave(raw) {
     armorLevel: num(raw.armorLevel, 0, 3, d.armorLevel),
     bossDefeated: raw.bossDefeated === true,
     charm: raw.charm === true,
+    appearance: raw.appearance === 'female' ? 'female' : 'male',
     settings: {
       quality: ['auto', 'low', 'medium', 'high'].includes(s.quality) ? s.quality : d.settings.quality,
       sound: s.sound !== false,

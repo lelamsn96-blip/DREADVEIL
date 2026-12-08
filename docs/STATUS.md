@@ -10,11 +10,13 @@ See [AUDIT.md](AUDIT.md) for the technical audit and [ROADMAP.md](ROADMAP.md) fo
 |---|---|
 | M0-M4 foundation, hero combat, 3 enemies, 2-phase boss, shrine, saves | Done (Node tests) |
 | S1 performance foundation | Done: frame-time monitor, automatic quality + resolution scale, hot-path allocation removed, 13 new tests |
-| S2 settings and mobile shell | Next |
+| V1 visual overhaul: art direction + prototype (hero rig, 3 biome worlds) | Done, see ART_DIRECTION.md and visual/comparison_prototype.png |
+| V2-V7 enemies, FX, UI, optimization | Planned |
+| S2 settings and mobile shell | Paused behind visual work |
 
 ## Verified so far
 
-- 34 automated Node tests pass (`npm test`).
+- 40 automated Node tests pass (`npm test`).
 - Game boots and runs in headless desktop Chrome at an 844x390 viewport with touch enabled; adaptive quality engages. 
 - Simulation step costs about 0.03 ms in Node on a desktop CPU. This is **not** an Android measurement.
 

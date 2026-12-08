@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>DREADVEIL art lab</title>
+<body style="margin:0;background:#1a1722"><canvas id="c" width="1500" height="860"></canvas>
+<script type="module">
+// Developer-only sprite lab: renders every hero equipment tier in several poses so art can be reviewed without playing.
+import { drawHeroFigure } from '../src/render/gfx/hero.js';
+import { ATTACKS } from '../src/combat/combat.js';
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const q = new URLSearchParams(location.search), sex = q.get('sex') || 'male', Z = +(q.get('z') || 1.45);
+const mk = (state, o = {}) => ({ state, anim: 0.3, stateT: 0, vx: 0, vy: 0, atk: null, atkName: null, weaponLevel: 0, armorLevel: 0, invulnT: 0, deathT: 0, ...o });
+const atk = (name, t) => mk(name, { atk: ATTACKS[name], atkName: name, stateT: t });
+const poses = [['idle', mk('idle', { anim: 1.1 })], ['run', mk('run', { anim: 0.21, vx: 250 })], ['run2', mk('run', { anim: 0.34, vx: 250 })], ['windup', atk('atk1', 0.05)], ['strike', atk('atk1', 0.11)], ['heavy', atk('heavy', 0.5)], ['block', mk('block')], ['jump', mk('jump', { vy: -300 })]];
+ctx.fillStyle = '#2a2638'; ctx.fillRect(0, 0, c.width, c.height);
+ctx.fillStyle = '#3a3550'; for (let r = 0; r < 4; r++) ctx.fillRect(0, 205 + r * 210, c.width, 2);
+for (let a = 0; a < 4; a++) poses.forEach(([n, base], i) => {
+  const h = { ...base, armorLevel: a, weaponLevel: a };
+  ctx.save(); ctx.translate(95 + i * 180, 185 + a * 210); ctx.scale(Z, Z); drawHeroFigure(ctx, h, 1, { appearance: sex }); ctx.restore();
+});
+document.title = 'ready';
+</script>

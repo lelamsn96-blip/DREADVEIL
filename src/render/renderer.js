@@ -6,7 +6,9 @@ import { GROUND_Y, SHRINE_X, ARENA_X0, ARENA_X1 } from '../world/level.js';
 import { QUALITY } from '../world/fx.js';
 import { AdaptiveQuality } from '../core/perf.js';
 import { makeRng } from '../core/math.js';
-import { drawHero, drawSwordTrail, drawThrall, drawCaster, drawBulwark, drawWarden } from './art.js';
+import { drawThrall, drawCaster, drawBulwark, drawWarden } from './art.js';
+import { World, biomeWeights, BIOMES } from './gfx/world.js';
+import { drawHeroFigure, bladeSegment } from './gfx/hero.js';
 
 const TAU = Math.PI * 2;
 // Tint per area, blended by hero position.
@@ -43,6 +45,8 @@ export class Renderer {
     this.adaptive.enabled = game.save.settings.quality === 'auto';
     this.onQualityChange = null;
     this.buildArt();
+    this.world = new World(); this.world.ensureBiome(0, game.level); this.warm = this.world.tasks(game.level); this.warmI = 0;
+    this.trail = [];
     this.lightCanvas = layerCanvas(VIEW_W / 2, VIEW_H / 2, () => {});
     this.fogT = 0;
   }
@@ -152,13 +156,16 @@ export class Renderer {
 
     const sh = g.shake, camX = g.cam.x + (sh ? (Math.random() - 0.5) * sh : 0), camY = g.cam.y + (sh ? (Math.random() - 0.5) * sh : 0);
     const th = theme(g.scene === 'title' ? g.cam.x + 400 : g.hero.x);
-    this.drawBackdrop(ctx, th, camX, camY, g.time);
+    const bw = biomeWeights(g.scene === 'title' ? g.cam.x + 400 : g.hero.x);
+    this.warmUp();
+    this.world.drawBackdrop(ctx, camX, camY, g.time, bw);
 
     ctx.save(); ctx.translate(-Math.round(camX), -Math.round(camY));
     this.drawStage(ctx, th, camX, camY, q);
     this.drawEntities(ctx, th, q);
     this.drawFx(ctx, camX, camY);
     ctx.restore();
+    this.world.drawForeground(ctx, camX, camY, bw);
 
     if (q.fog) this.drawFog(ctx, th, camX, g.time);
     if (q.lights) this.drawLights(ctx, th, camX, camY);
@@ -195,56 +202,15 @@ export class Renderer {
 
   drawStage(ctx, th, camX, camY, q) {
     const g = this.game, L = g.level;
-    // Pillars behind the action
-    for (const p of L.pillars) {
-      if (p.x < camX - 80 || p.x > camX + VIEW_W + 80) continue;
-      const top = GROUND_Y - p.h;
-      const gr = ctx.createLinearGradient(p.x, 0, p.x + p.w, 0); gr.addColorStop(0, '#15141b'); gr.addColorStop(0.5, '#34323f'); gr.addColorStop(1, '#17161d');
-      ctx.fillStyle = gr; ctx.fillRect(p.x, top, p.w, p.h + 10);
-      ctx.fillStyle = '#403e4d'; ctx.fillRect(p.x - 6, top - 8, p.w + 12, 10); ctx.fillRect(p.x - 6, GROUND_Y - 6, p.w + 12, 10);
-      if (p.broken) { ctx.fillStyle = '#0b0a10'; ctx.beginPath(); ctx.moveTo(p.x - 6, top - 8); for (let i = 0; i <= 5; i++) ctx.lineTo(p.x - 6 + (i * (p.w + 12)) / 5, top - 8 - (i % 2) * 10); ctx.lineTo(p.x + p.w + 6, top + 4); ctx.lineTo(p.x - 6, top + 4); ctx.fill(); }
-    }
+    this.world.drawPillars(ctx, L, camX);
     // Arena gate and boss hall backdrop
     if (camX + VIEW_W > 6300) this.drawHall(ctx, th);
 
-    // Ground segments
-    ctx.fillStyle = th.ground;
-    for (const s of L.ground) {
-      if (s.x + s.w < camX - 20 || s.x > camX + VIEW_W + 20) continue;
-      const x0 = Math.max(s.x, camX - 20), x1 = Math.min(s.x + s.w, camX + VIEW_W + 20);
-      ctx.fillStyle = th.ground; ctx.fillRect(x0, s.y, x1 - x0, 360);
-      ctx.save(); ctx.beginPath(); ctx.rect(x0, s.y, x1 - x0, 140); ctx.clip();
-      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.55;
-      for (let x = Math.floor(x0 / 256) * 256; x < x1; x += 256) ctx.drawImage(this.groundTile, x, s.y);
-      ctx.restore();
-      ctx.fillStyle = th.top; ctx.fillRect(x0, s.y - 2, x1 - x0, 6);
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, s.y + 6, x1 - x0, 4);
-      // Cliff edges
-      if (s.x > camX - 20) { ctx.fillStyle = th.ground; ctx.fillRect(s.x - 4, s.y, 8, 380); }
-      // Grass tufts / moss
-      const rng = makeRng(Math.floor(s.x));
-      ctx.fillStyle = th.top; for (let x = x0; x < x1; x += 22 + rng() * 30) { const hh = 4 + rng() * 9; ctx.beginPath(); ctx.moveTo(x, s.y); ctx.lineTo(x + 2, s.y - hh); ctx.lineTo(x + 5, s.y); ctx.fill(); }
-    }
+    this.world.drawGround(ctx, L, camX);
     // Pits: darkness
     ctx.fillStyle = '#05050a'; ctx.fillRect(camX - 20, GROUND_Y + 150, VIEW_W + 40, 400);
-    // Blocks
-    for (const b of L.blocks) {
-      ctx.fillStyle = '#3a3846'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = th.top; ctx.fillRect(b.x, b.y - 2, b.w, 5);
-      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h / 2); ctx.lineTo(b.x + b.w, b.y + b.h / 2); ctx.stroke();
-    }
-    // Platforms (broken stone slabs and wooden planks)
-    for (const p of L.platforms) {
-      ctx.fillStyle = '#4b4756'; ctx.fillRect(p.x, p.y, p.w, p.h); ctx.fillStyle = th.top; ctx.fillRect(p.x, p.y - 1, p.w, 4);
-      ctx.fillStyle = '#222029'; ctx.fillRect(p.x + 4, p.y + p.h, 6, 8); ctx.fillRect(p.x + p.w - 10, p.y + p.h, 6, 6);
-    }
-    // Torches
-    for (const t of L.torches) {
-      if (t.x < camX - 40 || t.x > camX + VIEW_W + 40) continue;
-      ctx.fillStyle = '#2a1e18'; ctx.fillRect(t.x - 3, t.y, 6, 44); ctx.fillStyle = '#4b3a2c'; ctx.fillRect(t.x - 8, t.y - 4, 16, 8);
-      const fl = 0.8 + 0.2 * Math.sin(g.time * 11 + t.phase) + 0.1 * Math.sin(g.time * 23 + t.phase * 2);
-      const fg = ctx.createRadialGradient(t.x, t.y - 10, 0, t.x, t.y - 10, 16 * fl); fg.addColorStop(0, '#fff6c0'); fg.addColorStop(0.4, '#ffb040'); fg.addColorStop(1, 'rgba(255,60,0,0)');
-      ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(t.x, t.y - 12, 9 * fl, 18 * fl, 0, 0, TAU); ctx.fill();
-    }
+    this.world.drawPlatforms(ctx, L, camX);
+    this.world.drawTorches(ctx, L, camX, g.time, q);
     this.drawShrine(ctx, L.shrine, g);
     this.drawChest(ctx, L.chest, g);
     // Gate
@@ -320,9 +286,9 @@ export class Renderer {
     const h = g.hero;
     shadow(h.x, h.y, 22);
     ctx.save(); ctx.translate(h.x, h.y); ctx.scale(h.facing, 1);
-    drawHero(ctx, h, g.time, { quality: g.fx.quality });
-    drawSwordTrail(ctx, h);
+    drawHeroFigure(ctx, h, g.time, { appearance: g.save.appearance });
     ctx.restore();
+    this.drawBladeTrail(ctx, h, g.time);
     // Projectiles
     for (const p of g.projectiles) {
       const c = p.friendly ? '154,232,255' : '200,110,255';
@@ -333,6 +299,30 @@ export class Renderer {
     }
     // Soul stain
     if (g.stain) { const s = g.stain; ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createRadialGradient(s.x, s.y - 20, 0, s.x, s.y - 20, 44); gr.addColorStop(0, 'rgba(154,232,255,0.9)'); gr.addColorStop(1, 'rgba(154,232,255,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(s.x, s.y - 20 + Math.sin(g.time * 3) * 4, 44, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  }
+
+  /** Idle-time baking: runs queued bake tasks for later areas, at most ~5 ms per frame, so nothing blocks play. */
+  warmUp() {
+    const t0 = performance.now();
+    while (this.warmI < this.warm.length && performance.now() - t0 < 5) this.warm[this.warmI++]();
+  }
+
+  /** Weapon trail: a ribbon built from the real blade position over the last few frames (matches the hitbox timing). */
+  drawBladeTrail(ctx, h, time) {
+    const seg = bladeSegment(h), tr = this.trail;
+    const live = seg.sp && seg.sp.swinging;
+    if (live) { const f = h.facing; tr.push({ t: time, x0: h.x + f * seg.x0, y0: h.y + seg.y0, x1: h.x + f * seg.x1, y1: h.y + seg.y1, heavy: seg.sp.name === 'heavy' || seg.sp.name === 'atk3', lvl: h.weaponLevel }); }
+    while (tr.length && time - tr[0].t > 0.2) tr.shift();
+    if (tr.length < 2) return;
+    const col = ['170,220,255', '255,170,90', '190,140,255', '140,240,255'][Math.min(3, h.weaponLevel)];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 1; i < tr.length; i++) {
+      const a = tr[i - 1], b = tr[i]; if (b.t - a.t > 0.06) continue;
+      const age = 1 - (time - b.t) / 0.2, al = Math.max(0, age) * age * (b.heavy ? 0.55 : 0.4);
+      ctx.fillStyle = `rgba(${col},${al})`; ctx.beginPath(); ctx.moveTo(a.x0 + (a.x1 - a.x0) * 0.6, a.y0 + (a.y1 - a.y0) * 0.6); ctx.lineTo(a.x1, a.y1); ctx.lineTo(b.x1, b.y1); ctx.lineTo(b.x0 + (b.x1 - b.x0) * 0.6, b.y0 + (b.y1 - b.y0) * 0.6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, al * 1.6)})`; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(a.x1, a.y1); ctx.lineTo(b.x1, b.y1); ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawFx(ctx, camX, camY) {
